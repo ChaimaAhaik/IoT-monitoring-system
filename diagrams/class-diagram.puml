@@ -1,0 +1,120 @@
+@startuml IoT Monitoring System
+
+skinparam classAttributeIconSize 0
+skinparam linetype ortho
+
+package "core" {
+    class MonitoringSystem <<Singleton>> {
+        - {static} instance: MonitoringSystem
+        - patients: List<Patient>
+        - observers: List<AlertObserver>
+        --
+        - MonitoringSystem()
+        + {static} getInstance(): MonitoringSystem
+        + addPatient(patient: Patient): void
+        + addObserver(observer: AlertObserver): void
+        - notifyObservers(patient: Patient, value: double, status: String, date: LocalDateTime): void
+        + monitor(interval: long): void
+    }
+
+    class Patient {
+        - {static} nextId: int
+        - id: int
+        - name: String
+        - sensor: Device
+        --
+        + Patient(name: String, sensor: Device)
+        + getId(): int
+        + name(): String
+        + getSensor(): Device
+    }
+}
+
+package "devices" {
+    abstract class Device {
+        - {static} nextId: int
+        # id: int
+        # min: double
+        # max: double
+        --
+        + Device(min: double, max: double)
+        + getId(): int
+        + getMin(): double
+        + getMax(): double
+        + {abstract} readValue(): double
+    }
+
+    class GlucoseSensor {
+        - random: Random
+        --
+        + GlucoseSensor(min: double, max: double)
+        + readValue(): double
+    }
+}
+
+package "factory" {
+    class DeviceFactory <<Factory>> {
+        - DeviceFactory()
+        + {static} createGlucoseSensor(min: double, max: double): GlucoseSensor
+    }
+}
+
+package "observer" {
+    interface AlertObserver <<Observer>> {
+        + notify(patient: Patient, value: double, status: String, date: LocalDateTime): void
+    }
+
+    class DoctorAlert {
+        - doctorName: String
+        - {static} RED: String
+        - {static} YELLOW: String
+        - {static} RESET: String
+        --
+        + DoctorAlert(doctorName: String)
+        + notify(patient: Patient, value: double, status: String, date: LocalDateTime): void
+        + getDoctorName(): String
+    }
+
+    class MedicalLogger {
+        + notify(patient: Patient, value: double, status: String, date: LocalDateTime): void
+    }
+
+    class NurseDashboard {
+        - nurseName: String
+        --
+        + NurseDashboard(nurseName: String)
+        + notify(patient: Patient, value: double, status: String, date: LocalDateTime): void
+        + getNurseName(): String
+    }
+}
+
+' Relationships
+GlucoseSensor --|> Device : extends
+DoctorAlert ..|> AlertObserver : implements
+MedicalLogger ..|> AlertObserver : implements
+NurseDashboard ..|> AlertObserver : implements
+
+MonitoringSystem "1" o-- "*" Patient : manages
+MonitoringSystem "1" o-- "*" AlertObserver : notifies
+Patient "1" *-- "1" Device : has
+
+DeviceFactory ..> GlucoseSensor : creates
+
+note right of MonitoringSystem
+  <b>Singleton Pattern</b>
+  Single instance manages
+  all patients and observers
+end note
+
+note bottom of AlertObserver
+  <b>Observer Pattern</b>
+  Decouples monitoring from
+  alert handling
+end note
+
+note right of DeviceFactory
+  <b>Factory Pattern</b>
+  Centralizes device creation
+end note
+
+@enduml
